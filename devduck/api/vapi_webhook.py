@@ -4,6 +4,7 @@ FastAPI app for DevDuck: VAPI webhook and basic endpoints
 
 import json
 import math
+from collections import OrderedDict, deque
 import logging
 import os
 import secrets
@@ -11,7 +12,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
@@ -125,13 +126,37 @@ WORKSPACE_ROOT = Path(os.getenv("DEVDUCK_WORKSPACE_ROOT", os.getcwd())).resolve(
 # --- Application state management ---
 
 
+# The API runs for a whole session and every VAPI webhook event appends to the
+# history (conversation events carry the full VAPI message), so keep only the
+# most recent entries. The same goes for stored contexts, which callers add
+# under arbitrary snippet ids.
+HISTORY_LIMIT = int(os.getenv("DEVDUCK_HISTORY_LIMIT", "500"))
+CONTEXT_STORE_LIMIT = int(os.getenv("DEVDUCK_CONTEXT_STORE_LIMIT", "256"))
+
+
+class ContextStore(OrderedDict):
+    """Dict of stored contexts that drops the least recently written entry
+    once it holds more than ``limit`` items."""
+
+    def __init__(self, limit: int):
+        super().__init__()
+        self.limit = limit
+
+    def __setitem__(self, key, value):
+        if key in self:
+            self.move_to_end(key)
+        super().__setitem__(key, value)
+        while len(self) > self.limit:
+            self.popitem(last=False)
+
+
 class AppState:
     """Manages application state without using global variables."""
 
     def __init__(self):
         self.is_listening = False
-        self.conversation_history: List[Dict[str, Any]] = []
-        self.context_store: Dict[str, Any] = {}
+        self.conversation_history: deque = deque(maxlen=HISTORY_LIMIT)
+        self.context_store: Dict[str, Any] = ContextStore(CONTEXT_STORE_LIMIT)
 
 
 # Create a single instance to manage application state
@@ -382,7 +407,7 @@ async def toggle_listening():
 async def get_history():
     """Get the conversation history."""
     return {
-        'history': app_state.conversation_history,
+        'history': list(app_state.conversation_history),
         'count': len(app_state.conversation_history)
     }
 
