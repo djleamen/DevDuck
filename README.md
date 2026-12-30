@@ -8,15 +8,19 @@ DevDuck is a sentiment-aware chatbot paired with a physical duck:
 
 -🤖 DevDuck analyzes the tone and sentiment of the conversation.
 
--🦆 The physical duck reacts with movements that match the mood — encouragement if you’re frustrated, celebration if you’re excited, calm nods when things make sense.
+-🦆 The physical duck reacts with movements that match the mood: it dances when you sound positive, shakes its head when you sound stuck, and nods otherwise.
 
 -💬 On top of that, DevDuck can support general coding-related discussions and is designed to expand into deeper debugging assistance.
+
+![The DevDuck desktop UI with a conversation event selected](docs/app.png)
+
+*The desktop UI connected to the local API. No VAPI key or duck was attached.*
 
 ## Features
 
 - **Voice Listening Toggle** - Start/stop listening with a simple button
 - **Conversation History** - Track all interactions in a dropdown
--  **Basic Sentiment Analysis** - Understand developer mood from text
+-  **Basic Sentiment Analysis** - Understand developer mood from keywords in text
 - **Web API** - RESTful endpoints for frontend communication
 - **Electron Frontend** - Clean, minimal desktop interface
 
@@ -28,7 +32,10 @@ DevDuck is a sentiment-aware chatbot paired with a physical duck:
 pip install -r requirements.txt
 ```
 
-Create a `.env` from `.env.example` and set `DEVDUCK_API_TOKEN` to a strong random value.
+Create a `.env` from `.env.example`, then set:
+
+- `DEVDUCK_API_TOKEN` to a strong random value. The API won't start without it, and every request must send it as `X-DevDuck-Token`.
+- `VAPI_PUBLIC_KEY` and `VAPI_ASSISTANT_ID` from your VAPI dashboard. The desktop app reads both from `.env`.
 
 ### 2. Start the API Server
 
@@ -53,9 +60,28 @@ npm start
 ngrok http 8001
 ```
 
-Don't forget to update VAPI variables in `renderer.js`!
+Set `VAPI_WEBHOOK_URL` in `.env` to your ngrok address plus `/webhook/vapi`.
 If VAPI calls `/webhook/vapi`, configure a custom request header `X-DevDuck-Token`
 that matches `DEVDUCK_VAPI_WEBHOOK_TOKEN` (or `DEVDUCK_API_TOKEN` if unset).
+
+### 5. Make the duck react to your mood
+
+```bash
+pip install PyAudio   # needs PortAudio: brew install portaudio, or apt install portaudio19-dev
+python -m devduck.main
+```
+
+This is a separate process from the API. It listens to your microphone, transcribes it with Google's speech service, scores the mood and moves the duck to match. The API doesn't do this: during a VAPI call the duck greets you, moves while it talks and nods, but `analyze_sentiment` only reports the mood.
+
+### Optional settings
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DUCK_PORT` | auto-detected | Serial port of the Arduino |
+| `DEVDUCK_API_HOST`, `DEVDUCK_API_PORT` | `127.0.0.1`, `8001` | Where the API listens. The desktop app always uses port 8001 |
+| `DEVDUCK_WORKSPACE_ROOT` | current folder | The only folder `/get_code_snippet` can read from |
+| `DEVDUCK_HISTORY_LIMIT` | `500` | History entries kept in memory |
+| `DEVDUCK_CONTEXT_STORE_LIMIT` | `256` | Stored contexts kept in memory |
 
 ## API Endpoints
 
@@ -107,6 +133,7 @@ DevDuck/
 │       └── styles.css
 ├── scripts/
 │   └── start_api.py         # Starts FastAPI on port 8001
+└── tests/                   # pytest suite; run with `python -m pytest`
 ```
 
 ## Hardware Setup
