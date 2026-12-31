@@ -12,9 +12,7 @@ DevDuck is a sentiment-aware chatbot paired with a physical duck:
 
 -💬 On top of that, DevDuck can support general coding-related discussions and is designed to expand into deeper debugging assistance.
 
-![The DevDuck desktop UI with a conversation event selected](docs/app.png)
-
-*The desktop UI connected to the local API. No VAPI key or duck was attached.*
+**[Watch the demo video](https://www.youtube.com/watch?v=lXKSQ-640c8)** or see the [Devpost submission](https://devpost.com/software/devduck-t3dqzc) from Hack the North 2025.
 
 ## Features
 
